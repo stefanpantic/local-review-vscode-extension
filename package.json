@@ -678,7 +678,7 @@
     "@octokit/plugin-throttling": "^11.0.5",
     "@octokit/rest": "^22.0.1",
     "bottleneck": "^2.19.5",
-    "parse-diff": "^0.12.0",
+    "parse-diff": "^0.14.0",
     "rehype-raw": "^7.0.0",
     "rehype-sanitize": "^6.0.0",
     "shiki": "^4.6.0",
