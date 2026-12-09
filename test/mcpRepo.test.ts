@@ -42,3 +42,16 @@ test('a path with a trailing separator still matches its root', () => {
   assert.equal(resolveMcpRepo('/w/api/', repos).repoRoot, '/w/api');
   assert.equal(resolveMcpRepo('api/', repos).repoRoot, '/w/api');
 });
+
+test('a path below the workspace folder matches the end of a root', () => {
+  const nested = [
+    { repoRoot: '/w/mono/a/lib', name: 'a/lib' },
+    { repoRoot: '/w/mono/b/lib', name: 'b/lib' },
+    { repoRoot: '/w/mono/web', name: 'web' },
+  ];
+  assert.equal(resolveMcpRepo('a/lib', nested).repoRoot, '/w/mono/a/lib');
+  assert.equal(resolveMcpRepo('mono/b/lib', nested).repoRoot, '/w/mono/b/lib');
+  assert.equal(resolveMcpRepo('mono/web', nested).repoRoot, '/w/mono/web');
+  assert.throws(() => resolveMcpRepo('lib', nested), /more than one repository/);
+  assert.throws(() => resolveMcpRepo('o/web', nested), /No repository "o\/web"/);
+});

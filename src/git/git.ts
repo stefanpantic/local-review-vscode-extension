@@ -6,9 +6,10 @@ import * as vscode from 'vscode';
 import type { DiffSource, PrRef, RepoInfo, DiffResult } from '../model/ReviewDiff';
 import { diffArgs } from './diffSources';
 import { normalize, synthesizeUntracked } from './normalize';
-import { parseBranches } from './parse';
+import { parseBranches, parseUntracked } from './parse';
 import { git, gitAllowFail } from './run';
 import { prRefs, retireLegacyPrRef } from './prRefs';
+import { mergeRepoRoots, nameRepos, type FolderLookup } from './discover';
 
 export { prRefs, prRefsPresent } from './prRefs';
 export { prCommits } from './prCommits';
@@ -33,33 +34,65 @@ async function currentBranch(repoRoot: string): Promise<string | null> {
   }
 }
 
-/** A discovered repository with the workspace folders that resolve to it, for routing paths back to it. */
+/** A discovered repository with the paths that lead to it, for routing paths back to it. */
 export type DiscoveredRepo = RepoInfo & { folders: string[] };
 
+interface GitExtensionApi {
+  repositories: { rootUri?: vscode.Uri }[];
+}
+
 /**
- * Discover the git repositories backing the current workspace folders, in folder order, deduped by top-level
- * path. Each keeps the folders that led to it: `--show-toplevel` resolves symlinks, so a folder's own path can
- * differ from the root it reports, and the router needs those folders to map a path under one to its repository.
+ * The repositories VS Code's git extension has open, the ones Source Control lists. It finds repositories
+ * and submodules below a folder, following the user's `git.*` scan settings. Empty while the extension is
+ * missing, disabled, or not yet active; its open events trigger a rediscovery once it is.
+ */
+function gitExtensionRoots(): string[] {
+  try {
+    const ext = vscode.extensions.getExtension('vscode.git');
+    if (!ext?.isActive) return [];
+    const api = (ext.exports as { getAPI?: (v: number) => GitExtensionApi } | undefined)?.getAPI?.(1);
+    return (api?.repositories ?? []).flatMap((r) => (r.rootUri ? [r.rootUri.fsPath] : []));
+  } catch {
+    return [];
+  }
+}
+
+async function realPath(p: string): Promise<string> {
+  try {
+    return await fs.realpath(p);
+  } catch {
+    return p;
+  }
+}
+
+/**
+ * Discover the git repositories in the workspace: the one each workspace folder sits in, then the ones the
+ * git extension found below a folder. Ordered by folder, deduped by top-level path, and named so no two
+ * share a name when that can be helped. Each keeps the paths that lead to it: `--show-toplevel` resolves
+ * symlinks, so a folder's own path can differ from the root it reports, and the router needs those paths to
+ * map a file under one to its repository.
  */
 export async function getRepositories(): Promise<DiscoveredRepo[]> {
   const folders = vscode.workspace.workspaceFolders ?? [];
-  const byRoot = new Map<string, DiscoveredRepo>();
+  const lookups: FolderLookup[] = [];
   for (const folder of folders) {
+    const p = folder.uri.fsPath;
+    let root: string | undefined;
     try {
-      const top = (await git(folder.uri.fsPath, ['rev-parse', '--show-toplevel'])).trim();
-      if (!top) continue;
-      const known = byRoot.get(top);
-      if (known) {
-        known.folders.push(folder.uri.fsPath);
-        continue;
-      }
-      const info = await getRepoInfo(top);
-      if (info) byRoot.set(top, { ...info, folders: [folder.uri.fsPath] });
+      root = (await git(p, ['rev-parse', '--show-toplevel'])).trim() || undefined;
     } catch {
-      // not a git repository — skip this folder
+      // not a git repository, though one may still sit below it
     }
+    lookups.push({ path: p, real: await realPath(p), root });
   }
-  return [...byRoot.values()];
+  const merged = mergeRepoRoots(lookups, gitExtensionRoots());
+  const names = nameRepos(merged);
+  const found: DiscoveredRepo[] = [];
+  for (const m of merged) {
+    const info = await getRepoInfo(m.repoRoot);
+    if (info) found.push({ ...info, name: names.get(m.repoRoot) ?? info.name, folders: m.folders });
+  }
+  return found;
 }
 
 /** One repository's name, HEAD, and branch, re-read without rediscovering the workspace. Undefined when it is gone. */
@@ -105,7 +138,7 @@ export async function listBranches(repoRoot: string): Promise<string[]> {
 /** Synthesized diff of untracked files (opt-in), rendered as all-additions. Read-only (no index mutation). */
 async function untrackedDiff(repoRoot: string): Promise<string> {
   const listing = await gitAllowFail(repoRoot, ['ls-files', '--others', '--exclude-standard', '-z']);
-  const files = listing.split('\0').filter(Boolean);
+  const files = parseUntracked(listing);
   const parts: string[] = [];
   for (const f of files) {
     const d = await gitAllowFail(repoRoot, ['diff', '--no-index', '--no-color', '--', '/dev/null', f]);
