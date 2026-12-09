@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { parseBranches } from '../src/git/parse';
+import { parseBranches, parseUntracked } from '../src/git/parse';
 import { synthesizeUntracked } from '../src/git/normalize';
 import type { DiffSource } from '../src/model/ReviewDiff';
 
@@ -23,4 +23,8 @@ test('synthesizeUntracked forces added status and clears oldPath', () => {
   assert.equal(files[0].oldPath, undefined);
   assert.equal(files[0].additions, 2);
   assert.equal(files[0].isCommentable, true);
+});
+
+test('parseUntracked keeps untracked files and skips nested repositories', () => {
+  assert.deepEqual(parseUntracked('src/new.ts\0inner/\0docs/a b.md\0\0'), ['src/new.ts', 'docs/a b.md']);
 });

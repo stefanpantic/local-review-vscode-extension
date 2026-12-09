@@ -5,11 +5,18 @@ const trimSep = (p: string): string => p.replace(/[\\/]+$/, '');
 
 const baseName = (p: string): string => trimSep(p).split(/[\\/]/).pop() ?? p;
 
+/** Whether a root ends in the given path on whole segments, such as `packages/lib` for `/w/packages/lib`. */
+const endsWithPath = (root: string, lowerTail: string): boolean => {
+  const r = trimSep(root).replace(/\\/g, '/').toLowerCase();
+  const t = lowerTail.replace(/\\/g, '/').replace(/^\/+/, '');
+  return t.length > 0 && (r === t || r.endsWith(`/${t}`));
+};
+
 const listing = (repos: readonly RepoCandidate[]): string => repos.map((r) => `${r.name} (${r.repoRoot})`).join(', ');
 
 /**
  * Resolve the repository a tool call targets. An argument matches a full root exactly, or a name or folder
- * name ignoring case, with any trailing separator ignored. The function refuses a name two repositories share,
+ * name ignoring case, or else the end of a root's path, such as a path below the workspace folder, with any trailing separator ignored. The function refuses a name two repositories share,
  * because a guess would put comments on the wrong review. Without an argument the function picks the only
  * repository, else the most recently focused review panel that is still open. Otherwise the error lists the
  * valid arguments.
@@ -26,9 +33,10 @@ export function resolveMcpRepo(
     if (exact) return exact;
     const lower = trimSep(wanted).toLowerCase();
     const named = repos.filter((r) => r.name.toLowerCase() === lower || baseName(r.repoRoot).toLowerCase() === lower);
-    if (named.length === 1) return named[0];
-    if (named.length > 1) {
-      throw new Error(`"${wanted}" matches more than one repository. Pass the full path: ${listing(named)}.`);
+    const matches = named.length ? named : repos.filter((r) => endsWithPath(r.repoRoot, lower));
+    if (matches.length === 1) return matches[0];
+    if (matches.length > 1) {
+      throw new Error(`"${wanted}" matches more than one repository. Pass the full path: ${listing(matches)}.`);
     }
     throw new Error(`No repository "${wanted}" in this workspace. Open repositories: ${listing(repos)}.`);
   }

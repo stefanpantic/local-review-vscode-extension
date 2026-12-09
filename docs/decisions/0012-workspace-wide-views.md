@@ -23,3 +23,7 @@ VS Code has no active repository. In a multi-root workspace the built-in Source 
 - A command run from the palette can prompt for a repository in a multi-root workspace. The focused panel and active editor answer most cases first.
 - Tree node ids include the repository root.
 - MCP gains a `repo` argument and a `list_repos` tool. A client that sends no `repo` keeps working in a single-repository workspace.
+
+## Addendum: nested repositories (iteration 20)
+
+Discovery also lists repositories and submodules below a workspace folder. It takes them from VS Code's git extension, the same list Source Control shows, and keeps those inside a workspace folder. The user's `git.repositoryScanMaxDepth`, `git.detectSubmodules`, and related settings therefore decide what both views show, and ReviewMate adds no scan or setting of its own. The per-folder `rev-parse --show-toplevel` lookup still runs, so a folder's own repository appears before the git extension has finished its scan, and it is the whole list when the extension is missing or disabled. A path routes to the innermost repository that contains it, so a nested repository's edits never refresh its parent. Repositories that share a folder name are told apart by their path below the workspace folder.

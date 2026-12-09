@@ -322,6 +322,8 @@ interface RepoInfo {
 } // repoRoot is a normalized fsPath string
 ```
 
+`[it.20]` `name` is the repository's folder name. When two discovered repositories share a folder name, a repository found below a workspace folder is named by its path below that folder with `/` separators, such as `packages/a/lib`. A workspace folder's own repository keeps its folder name. Discovery sets the name, and a refresh keeps it. Storage keys use `repoRoot`, so a name change moves nothing.
+
 ### Write-back & sync `[it.12]`
 
 On a remote review, all local work is a **pending change set** derived by diffing the threads against their imported baseline — creates/replies (no `remoteId`), edits (`body !== remoteBody`), resolve toggles (`resolved !== remoteResolved`), `pendingDeletes`, and `[it.16]` reaction changes (`reactions` vs `remoteReactions`). A reaction on a posted comment is sent as a GraphQL add/remove mutation against its node id before Submit creates the review. A reaction on a comment that has never been posted has no id to address, so it travels with that comment in the batch and is applied straight after the comment is created, from the id the creation reports back. Nothing reaches GitHub until a single explicit human **Submit**, which posts it as **one review** pinned to the reviewed `headSha` (so comment lines stay valid; an advanced head renders them outdated, not rejected) with a chosen **event** (`comment` / `approve` / `request-changes`; a closed/merged or self-authored PR restricts it to `comment`). The AI Agent's comments are included, posted under your identity. This single Submit is the only write egress, confined to `src/github/*`; the MCP server gains no network capability.
@@ -479,7 +481,7 @@ The MCP server exposes the review to a coding agent. Its tools run in the host a
 `[it.19]` A workspace can hold several repositories:
 
 - `list_repos` takes no arguments. It lists each repository's name, path, and diff source, and marks the one a read without `repo` would use.
-- Every other tool takes an optional `repo`: a repository name, folder name, or full path. A trailing separator is ignored. A name two repositories share is refused with the full paths to choose from.
+- Every other tool takes an optional `repo`: a repository name, folder name, or full path. `[it.20]` It also matches the end of a repository's path on whole segments, such as `packages/a/lib`, when no name matches. A trailing separator is ignored. A name two repositories share is refused with the full paths to choose from.
 - Without `repo`, a read (`get_diff`, `get_review`, `get_active_review`, `list_reviews`) uses the only repository, else the repository of the review panel focused most recently. Otherwise it errors with the list.
 - With several repositories, a tool that changes the review (`post_comment`, `reply`, `resolve`, `react`, `edit_comment`, `delete_comment`) requires `repo`. The focus-based default can change between reading a diff and commenting on it, so it could put a comment on the wrong repository.
 - With several repositories, every answer starts with `Repository: <name>`.

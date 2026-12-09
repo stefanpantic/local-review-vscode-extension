@@ -99,6 +99,8 @@ export function watchRepoChanges(
       subs.push(r.state.onDidChange(() => onGitState(r)));
     };
     api.repositories.forEach(wire);
+    // Discovery may have run before the extension was ready, so take in what it has open by now.
+    opts.onRepositoriesChanged?.();
     subs.push(
       api.onDidOpenRepository((r) => {
         wire(r);

@@ -7,3 +7,11 @@ export function parseBranches(out: string): string[] {
     .map((s) => s.trim())
     .filter(Boolean);
 }
+
+/**
+ * The untracked files in a `git ls-files --others -z` listing. A nested repository is listed as one
+ * directory entry ending in a slash. Its files belong to it, so it is skipped.
+ */
+export function parseUntracked(listing: string): string[] {
+  return listing.split('\0').filter((f) => f && !f.endsWith('/'));
+}

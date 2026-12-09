@@ -572,7 +572,8 @@ export class RepoSession implements vscode.Disposable {
       clearTimeout(this.renderSettle);
       this.renderSettle = undefined;
     }
-    this.info = (await getRepoInfo(this.repoRoot)) ?? this.info;
+    const fresh = await getRepoInfo(this.repoRoot);
+    if (fresh) this.info = { ...fresh, name: this.info.name }; // the name is the workspace's call, set by discovery
     const pref = this.pref();
     const repoRoot = this.repoRoot;
     this.branches = await listBranches(repoRoot);
