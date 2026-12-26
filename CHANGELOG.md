@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/stefanpantic/local-review-vscode-extension/compare/agentic-review-v0.12.3...agentic-review-v0.13.0) (2026-12-09)
+
+
+### Features
+
+* Discover nested repositories and submodules ([#144](https://github.com/stefanpantic/local-review-vscode-extension/issues/144)) ([be83464](https://github.com/stefanpantic/local-review-vscode-extension/commit/be834641e07e8c22ec3c4e3a73f85bdbebb2342b))
+
 ## [0.12.3](https://github.com/stefanpantic/local-review-vscode-extension/compare/agentic-review-v0.12.2...agentic-review-v0.12.3) (2026-10-17)
 
 
